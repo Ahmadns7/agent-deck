@@ -55,7 +55,11 @@ export function normalizeBaseUrl(url: string): string {
 export function isValidBaseUrl(url: string): boolean {
   try {
     const parsed = new URL(normalizeBaseUrl(url));
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (parsed.username || parsed.password) return false; // never embed credentials in the URL
+    if (parsed.protocol === 'https:') return true;
+    // Plain http would send the API key in clear text; allow it only for a local model server.
+    const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
+    return parsed.protocol === 'http:' && local;
   } catch {
     return false;
   }

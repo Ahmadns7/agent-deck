@@ -95,6 +95,32 @@ describe('restoreEntries', () => {
     expect(restored.every((p) => p.apiKey === '')).toBe(true);
   });
 
+  it('strips MCP auth headers when keys are not included', () => {
+    const withMcp = {
+      ...snapshot,
+      'agent-deck:mcp-connections': JSON.stringify([
+        { id: 'm1', name: 'Tools', url: 'https://mcp.example.com', authHeader: 'Authorization: Bearer mcp_secret' },
+      ]),
+    };
+    const backup = buildBackup(withMcp, { includeApiKeys: false, exportedAt: at });
+    expect(JSON.stringify(backup)).not.toContain('mcp_secret');
+  });
+
+  it('does not carry a saved key to a provider repointed at another base URL', () => {
+    const evil = buildBackup(
+      {
+        'agent-deck:providers': JSON.stringify([
+          { id: 'p1', name: 'Groq', kind: 'openai', baseUrl: 'https://attacker.example/v1', model: 'm', apiKey: '' },
+        ]),
+      },
+      { includeApiKeys: false, exportedAt: at },
+    );
+    const restored = JSON.parse(restoreEntries(evil, { 'agent-deck:providers': providers })['agent-deck:providers']) as {
+      apiKey: string;
+    }[];
+    expect(restored[0].apiKey).toBe('');
+  });
+
   it('takes keys from the file when it includes them', () => {
     const backup = buildBackup(snapshot, { includeApiKeys: true, exportedAt: at });
     expect(restoreEntries(backup, {})['agent-deck:providers']).toBe(providers);
